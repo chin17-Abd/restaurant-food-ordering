@@ -16,7 +16,7 @@
 
 Restaurant Food Ordering is a server-rendered application for browsing restaurant menus, placing orders, and reserving tables. Customers can manage their orders and bookings, while administrators can manage menu availability and order progress.
 
-> **Project status:** The source code and database schema are included. No seed data is provided, so add appropriate restaurant and menu data before using the app.
+> **Project status:** The source code, database schema, and starter catalog are included. The starter data adds nine Bengaluru restaurants and 44 sample dishes for browsing.
 
 ## MySQL connection
 
@@ -32,9 +32,10 @@ $conn = mysqli_connect("localhost", "root", "", "food_ordering");
 | Area | Capabilities |
 | --- | --- |
 | Customer accounts | Registration, password-based login, and email OTP verification |
-| Restaurant menu | Browse active restaurants and available menu items |
+| Restaurant discovery | Search restaurants, cuisines, and dishes; filter by cuisine; browse restaurant ratings and guest reviews |
+| Restaurant menu | Browse seeded sample menus and available menu items |
 | Cart and checkout | Manage cart items and place delivery, pickup, or dine-in orders |
-| Orders | View order history, cancel eligible orders, and review delivered orders |
+| Orders | View order history, cancel eligible orders, and rate delivered orders with an optional comment |
 | Table bookings | Create and cancel bookings; select a booking for dine-in checkout |
 | Admin dashboard | View orders and reports, update order status, and manage menu availability |
 
@@ -57,7 +58,7 @@ $conn = mysqli_connect("localhost", "root", "", "food_ordering");
 ├── cart.php          # Cart and checkout
 ├── common.php        # Shared layout, session, and helper functions
 ├── db.php            # MySQL connection
-├── index.php         # Restaurant and menu browsing
+├── index.php         # Restaurant discovery, search, and menu browsing
 ├── login.php         # Customer login
 ├── otp.php           # OTP verification
 ├── orders.php        # Order history and reviews
@@ -78,13 +79,13 @@ $conn = mysqli_connect("localhost", "root", "", "food_ordering");
 1. Clone or copy this repository into your web server's document root (for XAMPP, usually `htdocs`).
 2. Start Apache and MySQL.
 3. Create a MySQL database named `food_ordering`.
-4. Import [`database/food_ordering.sql`](./database/food_ordering.sql) using phpMyAdmin's **Import** tab.
+4. Import [`database/food_ordering.sql`](./database/food_ordering.sql) using phpMyAdmin's **Import** tab. The import creates nine sample restaurants, cuisines, categories, and menus.
 5. Review `db.php` and configure the connection for your local MySQL account.
 6. Open `http://localhost/restaurant/` in your browser. Change `restaurant` in the URL if you chose another folder name.
 
 ### Database requirement
 
-The SQL file contains only the `food_ordering` database structure (tables, triggers, and views). It excludes rows and other databases from the phpMyAdmin server export. No sample restaurant or menu data is included, so add appropriate data before using the app.
+The SQL file creates the `food_ordering` schema and inserts starter data for nine sample restaurants and 44 menu items. Chinmoy Kitchen includes 12 sample menu items. The schema includes foreign keys, unique constraints, checks for valid numeric ranges, and triggers to validate table bookings and reviews. Restaurant photography is loaded from Unsplash, so images require an internet connection. The app's cart, checkout, and booking actions call stored procedures (including `sp_add_to_cart`, `sp_place_order`, and `sp_book_table`); those procedures are not included in the exported SQL and must be created before those actions can be used.
 
 ### Entity relationship diagram
 

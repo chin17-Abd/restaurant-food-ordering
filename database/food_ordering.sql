@@ -23,7 +23,6 @@ CREATE TABLE `cart_items` (
   `added_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-
 CREATE TABLE `categories` (
   `category_id` int(11) NOT NULL,
   `restaurant_id` int(11) NOT NULL,
@@ -39,13 +38,15 @@ CREATE TABLE `coupons` (
   `description` varchar(150) DEFAULT NULL,
   `discount_type` enum('PERCENT','FLAT') NOT NULL,
   `discount_value` decimal(8,2) NOT NULL CHECK (`discount_value` > 0),
-  `min_order_amount` decimal(8,2) NOT NULL DEFAULT 0.00,
-  `max_discount` decimal(8,2) DEFAULT NULL,
+  `min_order_amount` decimal(8,2) NOT NULL DEFAULT 0.00 CHECK (`min_order_amount` >= 0),
+  `max_discount` decimal(8,2) DEFAULT NULL CHECK (`max_discount` IS NULL OR `max_discount` > 0),
   `valid_from` date NOT NULL,
   `valid_to` date NOT NULL,
-  `usage_limit` int(11) DEFAULT NULL,
-  `times_used` int(11) NOT NULL DEFAULT 0,
-  `is_active` tinyint(1) NOT NULL DEFAULT 1
+  `usage_limit` int(11) DEFAULT NULL CHECK (`usage_limit` IS NULL OR `usage_limit` > 0),
+  `times_used` int(11) NOT NULL DEFAULT 0 CHECK (`times_used` >= 0),
+  `is_active` tinyint(1) NOT NULL DEFAULT 1 CHECK (`is_active` IN (0,1)),
+  CHECK (`valid_to` >= `valid_from`),
+  CHECK (`discount_type` <> 'PERCENT' OR `discount_value` <= 100)
 ) ;
 
 
@@ -57,11 +58,9 @@ CREATE TABLE `customers` (
   `phone` varchar(15) NOT NULL,
   `password_hash` varchar(255) NOT NULL,
   `loyalty_points` int(11) NOT NULL DEFAULT 0 CHECK (`loyalty_points` >= 0),
-  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1 CHECK (`is_active` IN (0,1)),
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ;
-
-
 
 CREATE TABLE `delivery_partners` (
   `partner_id` int(11) NOT NULL,
@@ -70,7 +69,6 @@ CREATE TABLE `delivery_partners` (
   `vehicle_no` varchar(20) DEFAULT NULL,
   `is_available` tinyint(1) NOT NULL DEFAULT 1
 ) ;
-
 
 CREATE TABLE `dining_tables` (
   `table_id` int(11) NOT NULL,
@@ -88,10 +86,9 @@ CREATE TABLE `ingredients` (
   `name` varchar(80) NOT NULL,
   `unit` enum('g','kg','ml','l','pcs') NOT NULL DEFAULT 'g',
   `stock_qty` decimal(12,3) NOT NULL DEFAULT 0.000 CHECK (`stock_qty` >= 0),
-  `reorder_level` decimal(12,3) NOT NULL DEFAULT 0.000,
-  `cost_per_unit` decimal(8,4) NOT NULL DEFAULT 0.0000
+  `reorder_level` decimal(12,3) NOT NULL DEFAULT 0.000 CHECK (`reorder_level` >= 0),
+  `cost_per_unit` decimal(8,4) NOT NULL DEFAULT 0.0000 CHECK (`cost_per_unit` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
 
 CREATE TABLE `menu_items` (
   `item_id` int(11) NOT NULL,
@@ -122,10 +119,10 @@ CREATE TABLE `orders` (
   `coupon_id` int(11) DEFAULT NULL,
   `order_type` enum('DELIVERY','PICKUP','DINE_IN') NOT NULL DEFAULT 'DELIVERY',
   `status` enum('PLACED','CONFIRMED','PREPARING','OUT_FOR_DELIVERY','DELIVERED','CANCELLED') NOT NULL DEFAULT 'PLACED',
-  `subtotal` decimal(10,2) NOT NULL DEFAULT 0.00,
-  `tax` decimal(10,2) NOT NULL DEFAULT 0.00,
-  `delivery_fee` decimal(10,2) NOT NULL DEFAULT 0.00,
-  `discount_amount` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `subtotal` decimal(10,2) NOT NULL DEFAULT 0.00 CHECK (`subtotal` >= 0),
+  `tax` decimal(10,2) NOT NULL DEFAULT 0.00 CHECK (`tax` >= 0),
+  `delivery_fee` decimal(10,2) NOT NULL DEFAULT 0.00 CHECK (`delivery_fee` >= 0),
+  `discount_amount` decimal(10,2) NOT NULL DEFAULT 0.00 CHECK (`discount_amount` >= 0),
   `total_amount` decimal(10,2) NOT NULL DEFAULT 0.00 CHECK (`total_amount` >= 0),
   `placed_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `delivered_at` timestamp NULL DEFAULT NULL
@@ -164,7 +161,7 @@ CREATE TABLE `order_items` (
   `order_id` int(11) NOT NULL,
   `item_id` int(11) NOT NULL,
   `quantity` int(11) NOT NULL CHECK (`quantity` > 0),
-  `unit_price` decimal(8,2) NOT NULL
+  `unit_price` decimal(8,2) NOT NULL CHECK (`unit_price` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
@@ -183,8 +180,6 @@ END
 $$
 DELIMITER ;
 
--
-
 CREATE TABLE `order_status_history` (
   `history_id` int(11) NOT NULL,
   `order_id` int(11) NOT NULL,
@@ -200,7 +195,7 @@ CREATE TABLE `payments` (
   `order_id` int(11) NOT NULL,
   `method` enum('CASH','CARD','UPI','WALLET') NOT NULL,
   `status` enum('PENDING','PAID','FAILED','REFUNDED') NOT NULL DEFAULT 'PENDING',
-  `amount` decimal(10,2) NOT NULL,
+  `amount` decimal(10,2) NOT NULL CHECK (`amount` >= 0),
   `transaction_ref` varchar(60) DEFAULT NULL,
   `paid_at` timestamp NULL DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -222,9 +217,9 @@ CREATE TABLE `restaurants` (
   `tax_rate` decimal(5,2) NOT NULL DEFAULT 5.00 CHECK (`tax_rate` between 0 and 100),
   `delivery_fee` decimal(8,2) NOT NULL DEFAULT 30.00 CHECK (`delivery_fee` >= 0),
   `min_order_amount` decimal(8,2) NOT NULL DEFAULT 0.00 CHECK (`min_order_amount` >= 0),
-  `avg_rating` decimal(3,2) NOT NULL DEFAULT 0.00,
-  `rating_count` int(11) NOT NULL DEFAULT 0,
-  `is_active` tinyint(1) NOT NULL DEFAULT 1
+  `avg_rating` decimal(3,2) NOT NULL DEFAULT 0.00 CHECK (`avg_rating` between 0 and 5),
+  `rating_count` int(11) NOT NULL DEFAULT 0 CHECK (`rating_count` >= 0),
+  `is_active` tinyint(1) NOT NULL DEFAULT 1 CHECK (`is_active` IN (0,1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
@@ -291,17 +286,23 @@ CREATE TABLE `table_bookings` (
   `guests` int(11) NOT NULL CHECK (`guests` > 0),
   `status` enum('BOOKED','SEATED','COMPLETED','CANCELLED','NO_SHOW') NOT NULL DEFAULT 'BOOKED',
   `special_request` varchar(255) DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  CHECK (`end_time` > `start_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
 DELIMITER $$
 CREATE TRIGGER `trg_booking_validate` BEFORE INSERT ON `table_bookings` FOR EACH ROW BEGIN
     DECLARE v_cap INT;
+    DECLARE v_active TINYINT;
     IF NEW.end_time <= NEW.start_time THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'End time must be after start time';
     END IF;
-    SET v_cap = (SELECT capacity FROM dining_tables WHERE table_id = NEW.table_id);
+    SELECT capacity, is_active INTO v_cap, v_active
+      FROM dining_tables WHERE table_id = NEW.table_id;
+    IF v_active <> 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cannot book an inactive table';
+    END IF;
     IF NEW.guests > v_cap THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Guests exceed table capacity';
     END IF;
@@ -312,6 +313,36 @@ CREATE TRIGGER `trg_booking_validate` BEFORE INSERT ON `table_bookings` FOR EACH
                   AND NEW.start_time < end_time
                   AND NEW.end_time   > start_time) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Table already booked for this time slot';
+    END IF;
+END
+$$
+DELIMITER ;
+
+DELIMITER $$
+CREATE TRIGGER `trg_booking_validate_upd` BEFORE UPDATE ON `table_bookings` FOR EACH ROW BEGIN
+    DECLARE v_cap INT;
+    DECLARE v_active TINYINT;
+    IF NEW.status IN ('BOOKED','SEATED') THEN
+        IF NEW.end_time <= NEW.start_time THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'End time must be after start time';
+        END IF;
+        SELECT capacity, is_active INTO v_cap, v_active
+          FROM dining_tables WHERE table_id = NEW.table_id;
+        IF v_active <> 1 THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cannot book an inactive table';
+        END IF;
+        IF NEW.guests > v_cap THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Guests exceed table capacity';
+        END IF;
+        IF EXISTS (SELECT 1 FROM table_bookings
+                    WHERE table_id = NEW.table_id
+                      AND booking_date = NEW.booking_date
+                      AND booking_id <> NEW.booking_id
+                      AND status IN ('BOOKED','SEATED')
+                      AND NEW.start_time < end_time
+                      AND NEW.end_time > start_time) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Table already booked for this time slot';
+        END IF;
     END IF;
 END
 $$
@@ -488,7 +519,6 @@ ALTER TABLE `coupons`
   ADD PRIMARY KEY (`coupon_id`),
   ADD UNIQUE KEY `code` (`code`),
   ADD KEY `restaurant_id` (`restaurant_id`);
--
 ALTER TABLE `customers`
   ADD PRIMARY KEY (`customer_id`),
   ADD UNIQUE KEY `email` (`email`),
@@ -724,16 +754,88 @@ ALTER TABLE `payments`
 
 
 ALTER TABLE `reviews`
+  ADD UNIQUE KEY `uq_order_review` (`order_id`),
   ADD CONSTRAINT `reviews_ibfk_1` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`),
   ADD CONSTRAINT `reviews_ibfk_2` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`customer_id`),
   ADD CONSTRAINT `reviews_ibfk_3` FOREIGN KEY (`restaurant_id`) REFERENCES `restaurants` (`restaurant_id`);
 
 
 ALTER TABLE `stock_movements`
-  ADD CONSTRAINT `stock_movements_ibfk_1` FOREIGN KEY (`ingredient_id`) REFERENCES `ingredients` (`ingredient_id`) ON DELETE CASCADE;
+  ADD CONSTRAINT `stock_movements_ibfk_1` FOREIGN KEY (`ingredient_id`) REFERENCES `ingredients` (`ingredient_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `stock_movements_ibfk_2` FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`) ON DELETE SET NULL;
 
 
 ALTER TABLE `table_bookings`
   ADD CONSTRAINT `table_bookings_ibfk_1` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`customer_id`),
   ADD CONSTRAINT `table_bookings_ibfk_2` FOREIGN KEY (`table_id`) REFERENCES `dining_tables` (`table_id`);
 
+-- Starter restaurant and menu catalog for the customer-facing website.
+INSERT INTO `restaurants`
+  (`restaurant_id`,`name`,`cuisine_type`,`phone`,`street`,`city`,`pincode`,`opening_time`,`closing_time`,`tax_rate`,`delivery_fee`,`min_order_amount`,`avg_rating`,`rating_count`,`is_active`)
+VALUES
+  (1,'The Spice Route','North Indian','08040001001','12 MG Road','Bengaluru','560001','10:00:00','23:00:00',5.00,29.00,149.00,0.00,0,1),
+  (2,'Dosa District','South Indian','08040001002','24 Residency Road','Bengaluru','560025','07:00:00','22:30:00',5.00,19.00,99.00,0.00,0,1),
+  (3,'Little Napoli','Italian','08040001003','8 Indiranagar 100 Feet Road','Bengaluru','560038','11:00:00','23:00:00',5.00,35.00,199.00,0.00,0,1),
+  (4,'Wok This Way','Asian','08040001004','19 Church Street','Bengaluru','560001','11:30:00','23:30:00',5.00,25.00,149.00,0.00,0,1),
+  (5,'Burger Foundry','Burgers','08040001005','5 Koramangala 5th Block','Bengaluru','560095','11:00:00','01:00:00',5.00,25.00,129.00,0.00,0,1),
+  (6,'Dum & Done','Biryani','08040001006','42 HSR Layout Sector 2','Bengaluru','560102','11:00:00','23:30:00',5.00,30.00,179.00,0.00,0,1),
+  (7,'Sunday Social Cafe','Cafe','08040001007','16 Jayanagar 4th Block','Bengaluru','560011','08:00:00','22:00:00',5.00,20.00,99.00,0.00,0,1),
+  (8,'Taco Fiesta','Mexican','08040001008','31 Indiranagar 12th Main','Bengaluru','560038','12:00:00','23:00:00',5.00,30.00,149.00,0.00,0,1),
+  (9,'Chinmoy Kitchen','Multi-cuisine',NULL,NULL,'Bengaluru',NULL,NULL,NULL,5.00,30.00,0.00,0.00,0,1);
+
+INSERT INTO `categories` (`category_id`,`restaurant_id`,`name`) VALUES
+  (1,1,'North Indian Classics'),(2,1,'Tandoor & Breads'),
+  (3,2,'Dosa & Idli'),(4,2,'South Indian Meals'),
+  (5,3,'Pizza & Pasta'),(6,3,'Sides & Desserts'),
+  (7,4,'Wok Bowls'),(8,4,'Small Plates'),
+  (9,5,'Signature Burgers'),(10,5,'Sides & Shakes'),
+  (11,6,'Dum Biryani'),(12,6,'Kebabs & Sides'),
+  (13,7,'All-day Brunch'),(14,7,'Coffee & Sweets'),
+  (15,8,'Tacos & Burritos'),(16,8,'Nachos & Sides'),
+  (17,9,'Signature Dishes'),(18,9,'Starters & Appetizers'),(19,9,'Main Course'),(20,9,'Desserts & Sweets'),(21,9,'Beverages');
+
+INSERT INTO `menu_items` (`item_id`,`category_id`,`name`,`description`,`price`,`is_veg`,`is_available`) VALUES
+  (1,1,'Paneer Lababdar','Creamy tomato gravy with soft paneer and fragrant spices.',289.00,1,1),
+  (2,1,'Butter Chicken','Tandoor chicken in a rich, silky tomato-butter sauce.',349.00,0,1),
+  (3,2,'Garlic Naan','Soft tandoor-baked naan brushed with garlic butter.',69.00,1,1),
+  (4,2,'Chicken Seekh Kebab','Smoky minced chicken kebabs with mint chutney.',259.00,0,1),
+  (5,3,'Masala Dosa','Crisp rice crepe filled with spiced potato, served with chutneys.',129.00,1,1),
+  (6,3,'Thatte Idli','Fluffy steamed idli served with sambar and coconut chutney.',99.00,1,1),
+  (7,4,'South Indian Veg Meals','Rice, seasonal vegetables, sambar, rasam, and curd.',199.00,1,1),
+  (8,4,'Ghee Roast Chicken','Coastal-style chicken roast with curry leaves and ghee.',279.00,0,1),
+  (9,5,'Margherita Pizza','Stone-baked pizza with basil, mozzarella, and tomato.',279.00,1,1),
+  (10,5,'Penne Arrabbiata','Penne tossed in a spicy slow-cooked tomato sauce.',299.00,1,1),
+  (11,6,'Truffle Parmesan Fries','Crispy fries finished with parmesan and truffle seasoning.',169.00,1,1),
+  (12,6,'Tiramisu Cup','Espresso-soaked sponge layered with mascarpone cream.',189.00,1,1),
+  (13,7,'Chilli Garlic Noodles','Wok-tossed noodles with vegetables and chilli garlic sauce.',229.00,1,1),
+  (14,7,'Teriyaki Chicken Bowl','Grilled chicken, steamed rice, greens, and teriyaki glaze.',319.00,0,1),
+  (15,8,'Crispy Chilli Paneer','Golden paneer tossed with peppers and a tangy chilli glaze.',219.00,1,1),
+  (16,8,'Chicken Bao Buns','Steamed buns filled with crispy chicken and sesame slaw.',249.00,0,1),
+  (17,9,'Foundry Classic','Grilled chicken, cheddar, lettuce, and house burger sauce.',279.00,0,1),
+  (18,9,'Smoky Bean Burger','Smoky black bean patty, pickles, and chipotle mayo.',239.00,1,1),
+  (19,10,'Loaded Masala Fries','Golden fries topped with house masala and herbs.',149.00,1,1),
+  (20,10,'Chocolate Thick Shake','Rich chocolate shake blended fresh to order.',179.00,1,1),
+  (21,11,'Hyderabadi Chicken Dum Biryani','Aromatic basmati rice layered with dum-cooked chicken.',329.00,0,1),
+  (22,11,'Paneer Dum Biryani','Long-grain basmati, paneer, herbs, and warm biryani spices.',269.00,1,1),
+  (23,12,'Chicken Seekh Kebab','Charcoal-grilled kebabs served with mint yoghurt.',259.00,0,1),
+  (24,12,'Mirchi Salan','Peanut and sesame curry traditionally served with biryani.',89.00,1,1),
+  (25,13,'Avocado Sourdough Toast','Sourdough topped with smashed avocado and garden greens.',259.00,1,1),
+  (26,13,'Buttermilk Pancakes','Fluffy pancakes with maple syrup and fresh berries.',249.00,1,1),
+  (27,14,'Cold Coffee','Chilled espresso blended with milk and a touch of sweetness.',159.00,1,1),
+  (28,14,'Classic Chocolate Brownie','Warm chocolate brownie with a crisp top and fudgy centre.',149.00,1,1),
+  (29,15,'Crispy Cauliflower Tacos','Three soft tacos with spiced cauliflower and lime crema.',229.00,1,1),
+  (30,15,'Chicken Burrito Bowl','Rice, grilled chicken, beans, salsa, and fresh coriander.',299.00,0,1),
+  (31,16,'Loaded Cheese Nachos','Corn chips with melted cheese, salsa, and jalapeños.',219.00,1,1),
+  (32,16,'Guacamole & Chips','Fresh avocado, lime, coriander, and crunchy tortilla chips.',199.00,1,1),
+  (33,18,'Crispy Corn Fingers','Golden corn bites with chilli-lime seasoning and house dip.',179.00,1,1),
+  (34,18,'Chilli Mushroom Starter','Pan-fried mushrooms tossed in garlic and sweet chilli sauce.',199.00,1,1),
+  (35,18,'Crispy Chicken Wings','Sticky wings glazed with peri-peri sauce and lemon.',249.00,0,1),
+  (36,19,'Paneer Tikka Masala','Char-grilled paneer cubes in a creamy tikka gravy.',289.00,1,1),
+  (37,19,'Chicken Kadai','Tender chicken cooked in a rustic onion-tomato masala.',329.00,0,1),
+  (38,19,'Veg Hakka Noodles','Wok-tossed noodles with seasonal vegetables and soy chilli flavour.',229.00,1,1),
+  (39,19,'Butter Paneer Rice Bowl','Comforting basmati rice topped with butter paneer and herbs.',259.00,1,1),
+  (40,20,'Gulab Jamun','Soft milk dumplings soaked in saffron sugar syrup.',119.00,1,1),
+  (41,20,'Chocolate Lava Cake','Warm chocolate cake with a molten centre and vanilla cream.',189.00,1,1),
+  (42,21,'Fresh Lime Soda','Chilled lime soda with a hint of mint and black salt.',79.00,1,1),
+  (43,21,'Mango Lassi','Creamy yogurt drink blended with ripe mango pulp.',109.00,1,1),
+  (44,21,'Masala Chai','Traditional Indian tea brewed with ginger and aromatic spices.',69.00,1,1);

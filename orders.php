@@ -8,12 +8,27 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $st->bind_param("ii", $o, $cid); $st->execute();
         $own = $st->get_result()->fetch_assoc();
         if ($own && ($_POST['a'] ?? '') == 'review') {
-            $rt = (int)$_POST['rating']; $rid = (int)$own['restaurant_id']; $cm = $_POST['comment'] ?: null;
-            $st = $conn->prepare("INSERT INTO reviews (order_id,customer_id,restaurant_id,rating,comment) VALUES (?,?,?,?,?)");
-            $st->bind_param("iiiis", $o, $cid, $rid, $rt, $cm); $st->execute();
-            flash("Thanks for your review!");
+            $existingReview = $conn->prepare("SELECT review_id FROM reviews WHERE order_id=? LIMIT 1");
+            $existingReview->bind_param("i", $o);
+            $existingReview->execute();
+            if ($existingReview->get_result()->fetch_assoc()) {
+                flash("You have already rated this order.");
+            } else {
+                $rt = filter_var($_POST['rating'] ?? null, FILTER_VALIDATE_INT);
+                $cm = trim($_POST['comment'] ?? '');
+                if ($rt === false || $rt < 1 || $rt > 5) throw new InvalidArgumentException("Choose a rating from 1 to 5 stars.");
+                if (strlen($cm) > 500) throw new InvalidArgumentException("Reviews must be 500 characters or fewer.");
+                $rid = (int)$own['restaurant_id']; $cm = $cm !== '' ? $cm : null;
+                $st = $conn->prepare("INSERT INTO reviews (order_id,customer_id,restaurant_id,rating,comment) VALUES (?,?,?,?,?)");
+                $st->bind_param("iiiis", $o, $cid, $rid, $rt, $cm); $st->execute();
+                flash("Thanks for your review!");
+            }
         } elseif ($own) { $conn->query("CALL sp_cancel_order($o)"); flash("Order #$o cancelled"); }
-    } catch (mysqli_sql_exception $e) { flash($e->getMessage(), true); }
+    } catch (InvalidArgumentException $e) {
+        flash($e->getMessage(), true);
+    } catch (mysqli_sql_exception $e) {
+        flash($e->getMessage(), true);
+    }
     header("Location: orders.php"); exit;
 }
 $st = $conn->prepare("SELECT o.order_id,o.status,o.order_type,o.total_amount,o.placed_at,r.name rn,p.method,p.status ps,rv.rating,rv.comment,
@@ -30,9 +45,10 @@ foreach ($st->get_result() as $o) {
         echo "<form method='post'><input type='hidden' name='o' value='{$o['order_id']}'><button class='g'>Cancel</button></form>";
     if ($o['status'] == 'DELIVERED') {
         if ($o['rating']) echo "<div style='width:100%'><span class='stars'>" . str_repeat("★", (int)$o['rating']) . str_repeat("☆", 5 - (int)$o['rating']) . "</span> <small>" . h($o['comment']) . "</small></div>";
-        else echo "<form method='post' style='width:100%;display:flex;gap:8px;flex-wrap:wrap'><input type='hidden' name='a' value='review'><input type='hidden' name='o' value='{$o['order_id']}'>
-        <select name='rating'><option value='5'>★★★★★ 5</option><option value='4'>★★★★ 4</option><option value='3'>★★★ 3</option><option value='2'>★★ 2</option><option value='1'>★ 1</option></select>
-        <input name='comment' placeholder='Write a review' style='flex:1'><button>Review</button></form>";
+        else echo "<form method='post' class='review-form'><input type='hidden' name='a' value='review'><input type='hidden' name='o' value='{$o['order_id']}'>
+        <label for='rating-{$o['order_id']}'>Rate your experience</label>
+        <select id='rating-{$o['order_id']}' name='rating' required><option value='5'>★★★★★ — Loved it</option><option value='4'>★★★★ — Really good</option><option value='3'>★★★ — It was okay</option><option value='2'>★★ — Could be better</option><option value='1'>★ — Not for me</option></select>
+        <input name='comment' maxlength='500' placeholder='Share a comment (optional)'><button>Submit rating</button></form>";
     }
     echo "</div>";
 }
